@@ -103,6 +103,11 @@ for folder in "/Applications" "$HOME/Applications"; do
 done
 rm -rf "$DEST/$APP_NAME"
 ditto "$NEW" "$DEST/$APP_NAME"
+
+# Tell macOS about the new copy, so the Dock and the Apps view show the current icon after an update.
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+touch "$DEST/$APP_NAME" 2>/dev/null || true
+if [ -x "$LSREGISTER" ]; then "$LSREGISTER" -f "$DEST/$APP_NAME" >/dev/null 2>&1 || true; fi
 xattr -dr com.apple.quarantine "$DEST/$APP_NAME" >/dev/null 2>&1 || true
 
 say "Installed: $DEST/$APP_NAME"
