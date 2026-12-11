@@ -265,7 +265,7 @@ EpsonOs Print is an independent project by CDAV.IO.
 It is **not made by, connected to or approved by Seiko Epson Corporation or Apple Inc.**
 
 EPSON, EcoTank, Expression and WorkForce are trademarks of Seiko Epson Corporation.
-Apple, the Apple logo, Mac, MacBook, Mac mini, iMac, macOS and AirPrint are trademarks of Apple Inc.
+Apple, Mac, MacBook, Mac mini, iMac, macOS and AirPrint are trademarks of Apple Inc.
 
 ---
 
