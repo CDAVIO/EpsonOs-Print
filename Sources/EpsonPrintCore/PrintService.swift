@@ -288,7 +288,7 @@ public enum PrintService {
 
     static func parseQueue(_ text: String, printer: String) -> [PrintJob] {
         // Rank    Owner   Job     File(s)                         Total Size
-        // active  david   12      Scan copy                       1024 bytes
+        // active  you     12      Scan copy                       1024 bytes
         var jobs: [PrintJob] = []
         var inTable = false
         for rawLine in text.split(separator: "\n") {

@@ -389,8 +389,8 @@ final class PrintServiceTests: XCTestCase {
         let text = """
         EPSON_L3250_Series is ready and printing
         Rank    Owner   Job     File(s)                         Total Size
-        active  david   12      Copy black and white            1024 bytes
-        1st     david   13      report final.pdf                204800 bytes
+        active  you     12      Copy black and white            1024 bytes
+        1st     you     13      report final.pdf                204800 bytes
         """
         let jobs = PrintService.parseQueue(text, printer: "EPSON_L3250_Series")
         XCTAssertEqual(jobs.count, 2)
