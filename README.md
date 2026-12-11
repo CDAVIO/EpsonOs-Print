@@ -35,7 +35,67 @@ It is a real Mac app. It is not a web page. It needs no login and no internet.
 
 ---
 
+## Before you install: set up the printer with Epson
+
+EpsonOs Print does not replace the Epson setup. It does not connect the printer to Wi-Fi and it does not install a driver.
+Set up the printer with the official Epson software first. Install EpsonOs Print only when the printer already works.
+
+Follow the steps in this order:
+
+| Step | What you do | Where |
+| --- | --- | --- |
+| **1** | Download the Epson software for **Mac** | The official Epson website |
+| **2** | Connect the printer to your **Wi-Fi** | The Epson installer |
+| **3** | Print one page to check the connection | Any Mac app |
+| **4** | Install **EpsonOs Print** | Terminal, one line from this page |
+
+### Step 1: Download the Mac software from Epson
+
+Use only the official Epson websites. The download is free.
+
+| Website | Use it for |
+| --- | --- |
+| https://epson.sn | Epson Setup Navi, the Epson setup page for a new printer |
+| https://epson.com/Support/sl/s | Epson Support, United States |
+| https://www.epson.eu/en_EU/support | Epson Support, Europe |
+
+1. Open one of the websites above in your browser.
+2. Type the model name of your printer in the search field, for example `L3251`. The model name is printed on the front of the printer.
+3. Choose **macOS** as the operating system. Download the Mac version only.
+4. Download the software that Epson lists for your model and open it.
+
+You do not need an Epson account to use EpsonOs Print.
+
+### Step 2: Connect the printer to Wi-Fi
+
+1. Turn the printer on and keep it near your Wi-Fi router.
+2. Follow the steps of the Epson installer. It connects the printer to your Wi-Fi network.
+3. Use the same Wi-Fi network for the Mac and the printer.
+4. Open **System Settings > Printers & Scanners**. Your printer must be in the list. If it is not there, press **Add Printer, Scanner or Fax** and choose it.
+
+On the Epson L3250 / L3251 the Wi-Fi light on the printer stays on, without blinking, when the connection is complete.
+
+### Step 3: Check that the printer works
+
+Print one page from any Mac app, for example **TextEdit** or **Preview**.
+
+- The page prints: the setup is **complete**. Continue with the next section.
+- The page does not print: repeat step 2 or use Epson Support. EpsonOs Print cannot repair the Wi-Fi connection of the printer.
+
+### Who does what
+
+| Task | Epson software | EpsonOs Print |
+| --- | --- | --- |
+| Connect the printer to Wi-Fi | Yes | No |
+| Install the printer driver | Yes | No |
+| Scan to PDF and JPG, auto crop | | Yes |
+| Copy, print, queue, history | | Yes |
+
+---
+
 ## Install
+
+Do this after the printer is connected and prints (see the section above).
 
 Open the **Terminal** app, paste this line and press Return:
 
@@ -54,7 +114,7 @@ That is all. The app is now in your **Applications** folder and it opens by itse
 1. macOS asks: *"EpsonOs Print would like to find devices on your local network"*. Press **Allow**. The app needs this to reach the printer.
 2. Look at the top right of the window. When it says **Printer Ready** and **Scanner Ready** with green dots, you can start.
 
-If the printer is not added on your Mac yet: open **System Settings > Printers & Scanners > Add Printer** and choose your printer. This is needed only for printing and copying. Scanning works without it.
+If the dots are not green, the printer is not set up yet. Go back to [Before you install](#before-you-install-set-up-the-printer-with-epson).
 
 ---
 
@@ -198,7 +258,7 @@ If your model does not work, the app shows a clear message. It never changes any
 
 - **Scan:** the app finds the printer on your network and speaks the Epson network scan language (ESC/I-2) directly. If the printer does not answer in that language, it tries AirScan (eSCL).
 - **Print and copy:** the app hands a PDF to the macOS print system, the same one every Mac app uses. For black and white it asks the Epson driver for grayscale, so only black ink is used.
-- No driver is installed. No system file is changed.
+- EpsonOs Print installs no driver and changes no system file. The driver comes from the Epson setup that you did first.
 
 ---
 
@@ -220,7 +280,8 @@ Details and how to report a security problem: [SECURITY.md](SECURITY.md)
 | **Scanner: Searching** does not change | Check that the printer is on and on the same Wi-Fi as the Mac. Open *System Settings > Privacy & Security > Local Network* and turn on **EpsonOs Print**. |
 | *Scanner not found* | Open Settings in the app and type the printer address (for example `192.168.1.20`). You find it on the printer's network status sheet or in your router. |
 | *The scanner is busy* | Wait until the printer stops moving, or until another phone or computer finishes scanning. Press **Try again**. |
-| **Printer: Not added** | Open *System Settings > Printers & Scanners > Add Printer*. |
+| **Printer: Not added** | Open *System Settings > Printers & Scanners > Add Printer, Scanner or Fax* and choose your printer. If it is not in the list, do the Epson setup first: [Before you install](#before-you-install-set-up-the-printer-with-epson). |
+| The printer was never connected to Wi-Fi | Download the Mac software from the official Epson website and connect the printer first: [Before you install](#before-you-install-set-up-the-printer-with-epson). |
 | **Printer: Paused** | Open **Queue** in the app and press **Resume**. |
 | macOS says the app cannot be opened | This happens when the app was downloaded by hand in a browser. Install with the Terminal line above instead. |
 
