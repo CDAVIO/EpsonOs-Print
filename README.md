@@ -67,17 +67,37 @@ The menu is at the bottom of the window.
 <img src="docs/images/scan.png" width="760" alt="Scan page">
 
 1. Put the paper **face down** on the glass, in the corner with the arrow. Close the cover.
-2. Choose **PDF** or **JPG**, color or black and white, quality and size.
-3. Press **Scan**.
+2. Choose **PDF**, **JPG** or **Both (PDF + JPG)**, color or black and white, quality and size.
+3. Leave **Crop** on **Auto** if the paper is smaller than the glass. Choose **Off** to keep the whole page.
+4. Press **Scan**.
 
 While the scanner works you see the progress and a **Stop** button.
 
 <img src="docs/images/scan-working.png" width="760" alt="Scanning in progress">
 
-4. For more pages, change the paper and press **Scan next page**.
-5. Press **Save**. The file goes to your Desktop (you can change the folder in Settings).
+5. For more pages, change the paper and press **Scan next page**.
+6. Press **Save**. The file goes to your Desktop (you can change the folder in Settings).
+   With **Both** you get one PDF and one JPG for each page, with the same name.
 
-<img src="docs/images/scan-pages.png" width="760" alt="Two scanned pages ready to save">
+<img src="docs/images/scan-pages.png" width="760" alt="Scanned pages ready to save">
+
+#### Auto crop and the crop editor
+
+With **Crop: Auto** the app finds the paper on the glass, makes it straight and cuts away the empty part.
+A full page of text is left as it is.
+
+Press **Crop** under a page to change it yourself:
+
+- Drag the corners or the sides of the frame.
+- **Auto** finds the paper again. **Full page** keeps the whole scan.
+- **Turn left** and **Turn right** turn the page a quarter.
+- **Straighten** turns it a little, for a crooked page.
+
+The scanned picture is kept until you save, so you can change the crop as many times as you want.
+
+<img src="docs/images/crop.png" width="760" alt="Crop editor with a frame around the paper">
+
+Auto crop needs to see the edge of the paper. White paper on the white cover has no clear edge. Then use the crop editor.
 
 A green box means **complete**. It shows the file name and has a **Show in Finder** button.
 
@@ -265,8 +285,8 @@ EpsonOs Print is an independent project by CDAV.IO.
 It is **not made by, connected to or approved by Seiko Epson Corporation or Apple Inc.**
 
 EPSON, EcoTank, Expression and WorkForce are trademarks of Seiko Epson Corporation.
-Apple, Mac, MacBook, Mac mini, iMac, macOS and AirPrint are trademarks of Apple Inc.
+Apple, the Apple logo, Mac, MacBook, Mac mini, iMac, macOS and AirPrint are trademarks of Apple Inc.
 
 ---
 
-<p align="center">EpsonOs Print v1.1 &nbsp;·&nbsp; Copyright &copy; 2026 CDAV.IO &nbsp;|&nbsp; <a href="https://github.com/CDAVIO/EpsonOs-Print">GitHub</a></p>
+<p align="center">EpsonOs Print v1.2 &nbsp;·&nbsp; Copyright &copy; 2026 CDAV.IO &nbsp;|&nbsp; <a href="https://github.com/CDAVIO/EpsonOs-Print">GitHub</a></p>

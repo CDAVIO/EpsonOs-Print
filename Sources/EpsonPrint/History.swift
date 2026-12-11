@@ -5,12 +5,13 @@ import Foundation
 
 /// What was done: a scan saved as a file, a copy, or a print.
 enum HistoryKind: String, Codable, CaseIterable {
-    case scanPDF, scanJPG, copyBW, copyColor, printBW, printColor, testPage
+    case scanPDF, scanJPG, scanBoth, copyBW, copyColor, printBW, printColor, testPage
 
     var label: String {
         switch self {
         case .scanPDF: return "Scan to PDF"
         case .scanJPG: return "Scan to JPG"
+        case .scanBoth: return "Scan to PDF + JPG"
         case .copyBW: return "Copy black and white"
         case .copyColor: return "Copy color"
         case .printBW: return "Print black and white"
@@ -23,6 +24,7 @@ enum HistoryKind: String, Codable, CaseIterable {
         switch self {
         case .scanPDF: return "doc.richtext"
         case .scanJPG: return "photo"
+        case .scanBoth: return "doc.on.doc"
         case .copyBW: return "circle.lefthalf.filled"
         case .copyColor: return "paintpalette"
         case .printBW, .printColor: return "printer"
@@ -32,7 +34,7 @@ enum HistoryKind: String, Codable, CaseIterable {
 
     var group: HistoryGroup {
         switch self {
-        case .scanPDF, .scanJPG: return .scan
+        case .scanPDF, .scanJPG, .scanBoth: return .scan
         case .copyBW, .copyColor: return .copy
         case .printBW, .printColor, .testPage: return .print
         }

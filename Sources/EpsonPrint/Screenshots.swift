@@ -34,6 +34,15 @@ enum Screenshots {
         let pageOne = PageItem(page: samplePage(seed: 1))
         let pageTwo = PageItem(page: samplePage(seed: 2))
 
+        // A made-up paper lying a little crooked on the glass, for the crop pictures.
+        let glassPage = sampleGlass()
+        let glassEdit = PageCropper.detect(page: glassPage) ?? .none
+        let glassItem = PageItem(
+            original: glassPage, edit: glassEdit,
+            edited: PageCropper.apply(glassEdit, to: glassPage) ?? glassPage
+        )
+        let glassPicture = PageCropper.decode(glassPage.jpeg)
+
         var scenes: [(String, NSAppearance.Name, (AppState) -> Void)] = []
         scenes.append(("01-scan", .aqua, { _ in }))
         scenes.append(("02-scan-working", .aqua, { state in
@@ -43,7 +52,17 @@ enum Screenshots {
             )
         }))
         scenes.append(("03-scan-pages", .aqua, { state in
-            state.pages = [pageOne, pageTwo]
+            state.pages = [glassItem, pageOne, pageTwo]
+        }))
+        scenes.append(("17-crop", .aqua, { state in
+            state.pages = [glassItem]
+            state.editorPreview = glassPicture
+            state.editingPageID = glassItem.id
+        }))
+        scenes.append(("18-dark-crop", .darkAqua, { state in
+            state.pages = [glassItem]
+            state.editorPreview = glassPicture
+            state.editingPageID = glassItem.id
         }))
         scenes.append(("04-scan-complete", .aqua, { state in
             state.banner = .complete(
@@ -156,6 +175,45 @@ enum Screenshots {
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    /// A made-up sheet of cream paper lying a little crooked on the white scanner cover. Nothing personal.
+    private static func sampleGlass() -> ScannedPage {
+        let width = 1240
+        let height = 1754
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        )!
+        context.setFillColor(CGColor(gray: 0.985, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(CGColor(gray: 0.35, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 5, height: height))
+
+        context.translateBy(x: 610, y: 1040)
+        context.rotate(by: 4.0 * .pi / 180)
+        let paper = CGRect(x: -430, y: -300, width: 860, height: 600)
+        context.setFillColor(CGColor(red: 0.94, green: 0.94, blue: 0.78, alpha: 1))
+        context.fill(paper)
+        context.setFillColor(CGColor(gray: 0.12, alpha: 1))
+        context.fill(CGRect(x: -380, y: 205, width: 330, height: 34))
+        context.setFillColor(CGColor(gray: 0.45, alpha: 1))
+        context.fill(CGRect(x: -380, y: 170, width: 210, height: 12))
+        for column in 0..<2 {
+            let left = column == 0 ? -380.0 : 40.0
+            for row in 0..<7 {
+                context.setFillColor(CGColor(gray: 0.30, alpha: 1))
+                context.fill(CGRect(x: left, y: 110 - Double(row) * 46, width: 120, height: 10))
+                context.setFillColor(CGColor(red: 0.15, green: 0.2, blue: 0.5, alpha: 1))
+                context.fill(CGRect(x: left + 140, y: 108 - Double(row) * 46, width: row % 3 == 0 ? 190 : 150, height: 12))
+            }
+        }
+        context.setStrokeColor(CGColor(red: 0.45, green: 0.3, blue: 0.6, alpha: 0.8))
+        context.setLineWidth(6)
+        context.strokeEllipse(in: CGRect(x: 110, y: -260, width: 130, height: 130))
+        let image = context.makeImage()!
+        let jpeg = ImageTools.encodeJPEG(image: image, dpi: 150, quality: 88) ?? Data()
+        return ScannedPage(jpeg: jpeg, pixelWidth: width, pixelHeight: height, dpi: 150, isGray: false)
     }
 
     /// A made-up document page: gray bars that look like text. Nothing personal.

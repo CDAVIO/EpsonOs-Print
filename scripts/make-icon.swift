@@ -1,11 +1,12 @@
 // EpsonOs Print - Copyright (c) 2026 CDAV.IO - https://github.com/CDAVIO/EpsonOs-Print
 // Free. Not for sale and not for commercial use. License: PolyForm Noncommercial 1.0.0 (see LICENSE).
 
-// Draws the app icon (a Mac, a printer with a printed photo and a check mark on blue) and writes AppIcon.icns.
-// Original artwork: no logos of other companies are used.
+// Draws the app icon (a printer with a printed photo and a check mark on blue) and writes AppIcon.icns.
+// The Apple mark is a trademark of Apple Inc. Run with ICON_MARK=mac to build the icon without it.
 // Usage: swift scripts/make-icon.swift
 import AppKit
 import CoreGraphics
+import CoreText
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -93,21 +94,45 @@ context.addArc(center: arcCenter, radius: 292, startAngle: .pi * 1.64, endAngle:
 context.strokePath()
 context.restoreGState()
 
-// The Mac: a white display on a stand.
-shadowed(8, 20, 0.35) {
-    fill(polygon([(480, 352), (544, 352), (556, 398), (468, 398)]), rgb(0.86, 0.90, 0.97))
-    fill(rounded(CGRect(x: 438, y: 392, width: 148, height: 18), 9), rgb(1, 1, 1))
-    fill(rounded(CGRect(x: 392, y: 196, width: 240, height: 164), 22), rgb(1, 1, 1))
+// The mark above the printer. Default: the Apple mark from the system font, in white.
+// Run with ICON_MARK=mac to draw a Mac display instead.
+let useMacMark = ProcessInfo.processInfo.environment["ICON_MARK"] == "mac"
+var appleGlyphPath: CGPath?
+if !useMacMark {
+    let font = CTFontCreateWithName("Helvetica" as CFString, 400, nil)
+    var character: [UniChar] = [0xF8FF]
+    var glyph: [CGGlyph] = [0]
+    if CTFontGetGlyphsForCharacters(font, &character, &glyph, 1), let outline = CTFontCreatePathForGlyph(font, glyph[0], nil) {
+        let box = outline.boundingBoxOfPath
+        let scale = 236 / box.height
+        // Fonts draw upwards; this canvas draws downwards. Flip, scale and centre above the printer.
+        var transform = CGAffineTransform(translationX: 512 - box.midX * scale, y: 414 + box.minY * scale).scaledBy(x: scale, y: -scale)
+        appleGlyphPath = outline.copy(using: &transform)
+    }
 }
-let screen = CGRect(x: 406, y: 210, width: 212, height: 118)
-fillLinear(
-    rounded(screen, 10), [rgb(0.30, 0.70, 1.00), rgb(0.06, 0.38, 0.95)],
-    from: CGPoint(x: screen.minX, y: screen.minY), to: CGPoint(x: screen.maxX, y: screen.maxY)
-)
-// a small page on the screen
-fill(rounded(CGRect(x: 484, y: 228, width: 56, height: 74), 5), rgb(1, 1, 1, 0.95))
-for row in 0..<4 {
-    fill(rounded(CGRect(x: 494, y: 242 + CGFloat(row) * 13, width: row == 3 ? 22 : 36, height: 5), 2.5), rgb(0.06, 0.38, 0.95, 0.75))
+if let mark = appleGlyphPath {
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -8), blur: 26, color: rgb(0, 0.10, 0.45, 0.45))
+    fill(mark, rgb(1, 1, 1))
+    context.restoreGState()
+    fillLinear(mark, [rgb(1, 1, 1), rgb(0.86, 0.93, 1.00)], from: CGPoint(x: 512, y: 180), to: CGPoint(x: 512, y: 414))
+} else {
+    // The Mac: a white display on a stand.
+    shadowed(8, 20, 0.35) {
+        fill(polygon([(480, 352), (544, 352), (556, 398), (468, 398)]), rgb(0.86, 0.90, 0.97))
+        fill(rounded(CGRect(x: 438, y: 392, width: 148, height: 18), 9), rgb(1, 1, 1))
+        fill(rounded(CGRect(x: 392, y: 196, width: 240, height: 164), 22), rgb(1, 1, 1))
+    }
+    let screen = CGRect(x: 406, y: 210, width: 212, height: 118)
+    fillLinear(
+        rounded(screen, 10), [rgb(0.30, 0.70, 1.00), rgb(0.06, 0.38, 0.95)],
+        from: CGPoint(x: screen.minX, y: screen.minY), to: CGPoint(x: screen.maxX, y: screen.maxY)
+    )
+    // a small page on the screen
+    fill(rounded(CGRect(x: 484, y: 228, width: 56, height: 74), 5), rgb(1, 1, 1, 0.95))
+    for row in 0..<4 {
+        fill(rounded(CGRect(x: 494, y: 242 + CGFloat(row) * 13, width: row == 3 ? 22 : 36, height: 5), 2.5), rgb(0.06, 0.38, 0.95, 0.75))
+    }
 }
 
 // The printer: a dark body with a lid, a front panel and an output tray.

@@ -97,6 +97,32 @@ enum Autopilot {
                     await waitUntilIdle()
                     log("after save: \(describeBanner())")
                     if case .complete(_, _, let files) = state.banner { checkAndDelete(files) }
+                case "scan-both-crop":
+                    state.section = .scan
+                    state.scanFormat = .both
+                    state.scanColor = .color
+                    state.scanQuality = .fast
+                    state.scanSize = .a4
+                    state.autoCrop = true
+                    state.scanPage()
+                    await waitUntilIdle()
+                    if let item = state.pages.first {
+                        let edit = item.edit
+                        log(String(
+                            format: "auto crop: cropped=%@ straighten=%.2f crop=%.3f,%.3f %.3fx%.3f page=%dx%d from %dx%d",
+                            item.isCropped ? "yes" : "no", edit.straighten, edit.cropX, edit.cropY, edit.cropWidth, edit.cropHeight,
+                            item.page.pixelWidth, item.page.pixelHeight, item.original.pixelWidth, item.original.pixelHeight
+                        ))
+                        // The editor's own steps: turn right, then keep the full page again.
+                        await state.applyEdit(item.edit.turned(right: true), to: item.id)
+                        log("after turn: page=\(state.pages.first?.page.pixelWidth ?? 0)x\(state.pages.first?.page.pixelHeight ?? 0)")
+                        await state.applyEdit(edit, to: item.id)
+                    }
+                    log("after scan: pages=\(state.pages.count) \(describeBanner())")
+                    state.saveScan()
+                    await waitUntilIdle()
+                    log("after save: \(describeBanner())")
+                    if case .complete(_, _, let files) = state.banner { checkAndDelete(files) }
                 case "cancel":
                     state.section = .scan
                     state.scanSize = .a4

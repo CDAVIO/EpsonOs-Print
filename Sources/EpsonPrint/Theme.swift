@@ -45,7 +45,7 @@ enum Theme {
     /// Public home of the project.
     static let projectURL = URL(string: "https://github.com/CDAVIO/EpsonOs-Print")!
     static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2"
     }
 
     static let cardCorner: CGFloat = 22

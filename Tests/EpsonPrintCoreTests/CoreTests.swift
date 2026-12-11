@@ -498,3 +498,199 @@ final class IPPTests: XCTestCase {
         XCTAssertEqual(ScannerConnector.backends(for: scanners[1]).count, 2)
     }
 }
+
+// MARK: - Auto crop
+
+/// Made-up pictures of a scanner glass: a white cover with a sheet of colored paper on it.
+final class PageCropTests: XCTestCase {
+    private func glass(
+        width: Int = 1240, height: Int = 1754, gray: Bool = false,
+        draw: (CGContext) -> Void
+    ) -> ScannedPage {
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: gray ? CGColorSpaceCreateDeviceGray() : CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: gray ? CGImageAlphaInfo.none.rawValue : CGImageAlphaInfo.noneSkipLast.rawValue
+        )!
+        context.setFillColor(CGColor(gray: 0.985, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        draw(context)
+        let jpeg = ImageTools.encodeJPEG(image: context.makeImage()!, dpi: 150, quality: 90)!
+        return ScannedPage(jpeg: jpeg, pixelWidth: width, pixelHeight: height, dpi: 150, isGray: gray)
+    }
+
+    /// A sheet of paper with a few dark lines, turned to the left by `degrees`, centered at the given point.
+    private func paper(
+        _ context: CGContext, centerX: Double, centerY: Double, width: Double, height: Double,
+        degrees: Double, color: CGColor
+    ) {
+        context.saveGState()
+        context.translateBy(x: centerX, y: centerY)
+        context.rotate(by: degrees * .pi / 180)
+        context.setFillColor(color)
+        context.fill(CGRect(x: -width / 2, y: -height / 2, width: width, height: height))
+        context.setFillColor(CGColor(gray: 0.15, alpha: 1))
+        var y = height / 2 - 70
+        while y > -height / 2 + 50 {
+            context.fill(CGRect(x: -width / 2 + 50, y: y, width: width - 140, height: 10))
+            y -= 60
+        }
+        context.restoreGState()
+    }
+
+    private func pixels(_ page: ScannedPage) -> (data: [UInt8], width: Int, height: Int) {
+        let image = PageCropper.decode(page.jpeg)!
+        var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        data.withUnsafeMutableBytes { buffer in
+            let context = CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )!
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return (data, image.width, image.height)
+    }
+
+    private let cream = CGColor(red: 0.93, green: 0.93, blue: 0.76, alpha: 1)
+
+    func testTurnedPaperIsFoundStraightenedAndCut() throws {
+        for degrees in [6.0, -4.0, 0.0, 12.5] {
+            let page = glass { context in
+                // A dark shadow line at the edge of the glass, as real scanners make.
+                context.setFillColor(CGColor(gray: 0.3, alpha: 1))
+                context.fill(CGRect(x: 0, y: 0, width: 6, height: 1754))
+                self.paper(context, centerX: 600, centerY: 1000, width: 800, height: 560, degrees: degrees, color: self.cream)
+            }
+            let edit = try XCTUnwrap(PageCropper.detect(page: page), "paper turned by \(degrees)")
+            XCTAssertEqual(edit.straighten, degrees, accuracy: 0.4, "paper turned by \(degrees)")
+            let result = try XCTUnwrap(PageCropper.apply(edit, to: page))
+            XCTAssertEqual(Double(result.pixelWidth), 800, accuracy: 24)
+            XCTAssertEqual(Double(result.pixelHeight), 560, accuracy: 24)
+            XCTAssertEqual(result.dpi, 150)
+            // Every corner of the result is paper, not white glass: the turn went the right way.
+            let picture = pixels(result)
+            for (x, y) in [(8, 8), (picture.width - 9, 8), (8, picture.height - 9), (picture.width - 9, picture.height - 9)] {
+                let blue = picture.data[(y * picture.width + x) * 4 + 2]
+                XCTAssertLessThan(blue, 225, "corner \(x),\(y) for \(degrees) degrees is not paper")
+            }
+        }
+    }
+
+    func testPaperInTheCornerOfTheGlassIsFound() throws {
+        let page = glass { context in
+            context.setFillColor(CGColor(gray: 0.3, alpha: 1))
+            context.fill(CGRect(x: 0, y: 1754 - 5, width: 1240, height: 5))
+            context.fill(CGRect(x: 0, y: 0, width: 5, height: 1754))
+            // The paper touches the top left corner, where people are told to put it.
+            self.paper(context, centerX: 300, centerY: 1754 - 210, width: 600, height: 420, degrees: 0, color: self.cream)
+        }
+        let edit = try XCTUnwrap(PageCropper.detect(page: page))
+        XCTAssertEqual(edit.straighten, 0, accuracy: 0.01)
+        XCTAssertEqual(edit.cropX, 0, accuracy: 0.02)
+        XCTAssertEqual(edit.cropY, 0, accuracy: 0.02)
+        XCTAssertEqual(edit.cropWidth, 600.0 / 1240.0, accuracy: 0.03)
+        XCTAssertEqual(edit.cropHeight, 420.0 / 1754.0, accuracy: 0.03)
+    }
+
+    func testGrayScanIsCroppedToo() throws {
+        let page = glass(gray: true) { context in
+            self.paper(context, centerX: 620, centerY: 900, width: 700, height: 900, degrees: 3, color: CGColor(gray: 0.78, alpha: 1))
+        }
+        let edit = try XCTUnwrap(PageCropper.detect(page: page))
+        XCTAssertEqual(edit.straighten, 3, accuracy: 0.4)
+        let result = try XCTUnwrap(PageCropper.apply(edit, to: page))
+        XCTAssertTrue(result.isGray)
+        XCTAssertEqual(JPEGInfo(data: result.jpeg)?.components, 1)
+        XCTAssertEqual(Double(result.pixelWidth), 700, accuracy: 24)
+    }
+
+    func testFullPageOfTextIsLeftAlone() {
+        // White paper that fills the glass: only text, no paper edge to find.
+        let page = glass { context in
+            context.setFillColor(CGColor(gray: 0.2, alpha: 1))
+            var y = 1600
+            while y > 150 {
+                context.fill(CGRect(x: 140, y: y, width: 940, height: 12))
+                y -= 34
+            }
+        }
+        XCTAssertNil(PageCropper.detect(page: page))
+    }
+
+    func testPictureOnAPrintedPageIsLeftAlone() {
+        // A page with a big color picture and text around it must not be cut down to the picture.
+        let page = glass { context in
+            context.setFillColor(CGColor(red: 0.2, green: 0.45, blue: 0.8, alpha: 1))
+            context.fill(CGRect(x: 240, y: 900, width: 760, height: 520))
+            context.setFillColor(CGColor(gray: 0.2, alpha: 1))
+            var y = 800
+            while y > 150 {
+                context.fill(CGRect(x: 140, y: y, width: 940, height: 14))
+                y -= 30
+            }
+        }
+        XCTAssertNil(PageCropper.detect(page: page))
+    }
+
+    func testEmptyGlassIsLeftAlone() {
+        XCTAssertNil(PageCropper.detect(page: glass { _ in }))
+    }
+
+    func testEditMath() throws {
+        let page = glass(width: 1000, height: 800) { _ in }
+        // Nothing to do gives the very same page back.
+        XCTAssertEqual(PageCropper.apply(.none, to: page), page)
+
+        let cut = PageEdit(crop: CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25))
+        let cutPage = try XCTUnwrap(PageCropper.apply(cut, to: page))
+        XCTAssertEqual(cutPage.pixelWidth, 500)
+        XCTAssertEqual(cutPage.pixelHeight, 200)
+
+        let turnedPage = try XCTUnwrap(PageCropper.apply(PageEdit(quarterTurns: 1), to: page))
+        XCTAssertEqual(turnedPage.pixelWidth, 800)
+        XCTAssertEqual(turnedPage.pixelHeight, 1000)
+
+        // Turning right and then left gives the same frame back.
+        let back = cut.turned(right: true).turned(right: false)
+        XCTAssertEqual(back.cropX, cut.cropX, accuracy: 1e-9)
+        XCTAssertEqual(back.cropY, cut.cropY, accuracy: 1e-9)
+        XCTAssertEqual(back.cropWidth, cut.cropWidth, accuracy: 1e-9)
+        XCTAssertEqual(back.quarterTurns, 0)
+        XCTAssertEqual(PageEdit(quarterTurns: -1).quarterTurns, 3)
+
+        // A frame outside the page is pulled back inside.
+        let wild = PageEdit(crop: CGRect(x: -0.5, y: 0.9, width: 3, height: 3))
+        XCTAssertEqual(wild.cropX, 0)
+        XCTAssertEqual(wild.cropWidth, 1)
+        XCTAssertEqual(wild.cropY + wild.cropHeight, 1, accuracy: 1e-9)
+    }
+
+    func testQuarterTurnKeepsTheRightPart() throws {
+        // A red block in the top left corner must be in the top right corner after a turn to the right.
+        let page = glass(width: 600, height: 400) { context in
+            context.setFillColor(CGColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 300, width: 120, height: 100))
+        }
+        let turned = try XCTUnwrap(PageCropper.apply(PageEdit(quarterTurns: 1), to: page))
+        let picture = pixels(turned)
+        func isRed(_ x: Int, _ y: Int) -> Bool {
+            let index = (y * picture.width + x) * 4
+            return picture.data[index] > 180 && picture.data[index + 1] < 90
+        }
+        XCTAssertTrue(isRed(picture.width - 20, 20))
+        XCTAssertFalse(isRed(20, 20))
+        XCTAssertFalse(isRed(20, picture.height - 20))
+    }
+
+    func testSavingBothFormatsUsesOneName() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("epsonos-both-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let page = glass(width: 300, height: 200) { _ in }
+        let pdf = try ScanSaver.savePDF(pages: [page, page], folder: folder, name: "Scan test")
+        let pictures = try ScanSaver.saveJPEGs(pages: [page, page], folder: folder, name: "Scan test")
+        XCTAssertEqual(pdf.lastPathComponent, "Scan test.pdf")
+        XCTAssertEqual(pictures.map(\.lastPathComponent), ["Scan test - 1.jpg", "Scan test - 2.jpg"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: pdf.path))
+    }
+}

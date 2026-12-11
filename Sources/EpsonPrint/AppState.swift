@@ -35,7 +35,25 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
 }
 
-enum ScanFormat: String { case pdf, jpg }
+enum ScanFormat: String {
+    case pdf, jpg, both
+
+    var label: String {
+        switch self {
+        case .pdf: return "PDF"
+        case .jpg: return "JPG"
+        case .both: return "PDF + JPG"
+        }
+    }
+
+    var historyKind: HistoryKind {
+        switch self {
+        case .pdf: return .scanPDF
+        case .jpg: return .scanJPG
+        case .both: return .scanBoth
+        }
+    }
+}
 
 enum Quality: String {
     case fast, normal, high
@@ -64,13 +82,34 @@ enum CopyKind: String { case page, idCard }
 
 struct PageItem: Identifiable {
     let id = UUID()
-    let page: ScannedPage
-    let thumbnail: NSImage
+    /// The page exactly as the scanner gave it. Kept so a crop can always be changed or undone.
+    let original: ScannedPage
+    /// The page that is saved: the original with the crop and the turn applied.
+    private(set) var page: ScannedPage
+    private(set) var edit: PageEdit
+    private(set) var thumbnail: NSImage
 
     init(page: ScannedPage) {
+        self.original = page
         self.page = page
+        self.edit = .none
         self.thumbnail = PageItem.makeThumbnail(page.jpeg) ?? NSImage(size: NSSize(width: 10, height: 14))
     }
+
+    init(original: ScannedPage, edit: PageEdit, edited: ScannedPage) {
+        self.original = original
+        self.page = edited
+        self.edit = edit
+        self.thumbnail = PageItem.makeThumbnail(edited.jpeg) ?? NSImage(size: NSSize(width: 10, height: 14))
+    }
+
+    mutating func set(edit: PageEdit, edited: ScannedPage) {
+        self.edit = edit
+        self.page = edited
+        self.thumbnail = PageItem.makeThumbnail(edited.jpeg) ?? thumbnail
+    }
+
+    var isCropped: Bool { !edit.isIdentity }
 
     static func makeThumbnail(_ jpeg: Data) -> NSImage? {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil) else { return nil }
@@ -118,6 +157,7 @@ final class AppState: ObservableObject {
     @Published var scanColor: ColorMode { didSet { defaults.set(scanColor.rawValue, forKey: "scanColor") } }
     @Published var scanQuality: Quality { didSet { defaults.set(scanQuality.rawValue, forKey: "scanQuality") } }
     @Published var scanSize: PaperChoice { didSet { defaults.set(scanSize.rawValue, forKey: "scanSize") } }
+    @Published var autoCrop: Bool { didSet { defaults.set(autoCrop, forKey: "autoCrop") } }
     @Published var copyKind: CopyKind { didSet { defaults.set(copyKind.rawValue, forKey: "copyKind") } }
     @Published var copyQuality: Quality { didSet { defaults.set(copyQuality.rawValue, forKey: "copyQuality") } }
     @Published var copies: Int = 1
@@ -134,6 +174,10 @@ final class AppState: ObservableObject {
     @Published var detailsChecked = false
 
     @Published var pages: [PageItem] = []
+    /// The page that is open in the crop editor.
+    @Published var editingPageID: UUID?
+    /// Only for the README pictures: a ready picture for the crop editor.
+    var editorPreview: CGImage?
     @Published var activity: Activity?
     @Published var banner: Banner?
     @Published var flipPromptVisible = false
@@ -166,6 +210,7 @@ final class AppState: ObservableObject {
         scanColor = defaults.string(forKey: "scanColor").flatMap(ColorMode.init(rawValue:)) ?? .color
         scanQuality = defaults.string(forKey: "scanQuality").flatMap(Quality.init(rawValue:)) ?? .normal
         scanSize = defaults.string(forKey: "scanSize").flatMap(PaperChoice.init(rawValue:)) ?? .a4
+        autoCrop = defaults.object(forKey: "autoCrop") as? Bool ?? true
         copyKind = defaults.string(forKey: "copyKind").flatMap(CopyKind.init(rawValue:)) ?? .page
         copyQuality = defaults.string(forKey: "copyQuality").flatMap(Quality.init(rawValue:)) ?? .normal
     }
@@ -195,7 +240,7 @@ final class AppState: ObservableObject {
 
     var saveFolderURL: URL { URL(fileURLWithPath: saveFolderPath, isDirectory: true) }
 
-    var isBusy: Bool { activity != nil || flipPromptVisible }
+    var isBusy: Bool { activity != nil || flipPromptVisible || editingPageID != nil }
 
     private static func simplified(_ name: String) -> String {
         name.lowercased().filter { $0.isLetter || $0.isNumber }
@@ -256,21 +301,63 @@ final class AppState: ObservableObject {
                 settings: settings,
                 title: "Scanning page \(number)"
             )
-            pages.append(PageItem(page: page))
+            var item = PageItem(page: page)
+            if autoCrop {
+                // Find the paper, make it straight and cut the empty glass away.
+                let found: (PageEdit, ScannedPage)? = await backgroundValue {
+                    guard let edit = PageCropper.detect(page: page),
+                          let edited = PageCropper.apply(edit, to: page) else { return nil }
+                    return (edit, edited)
+                }
+                if let found { item = PageItem(original: page, edit: found.0, edited: found.1) }
+            }
+            pages.append(item)
             activity = nil
             callAttention()
         } catch {
-            fail(error, kind: scanFormat == .pdf ? .scanPDF : .scanJPG, title: "Page \(number)")
+            fail(error, kind: scanFormat.historyKind, title: "Page \(number)")
         }
     }
 
     func removePage(_ item: PageItem) {
         pages.removeAll { $0.id == item.id }
+        if editingPageID == item.id { editingPageID = nil }
     }
 
     func discardPages() {
         pages.removeAll()
+        editingPageID = nil
         banner = nil
+    }
+
+    // MARK: Crop
+
+    func editPage(_ item: PageItem) {
+        guard !isBusy else { return }
+        editingPageID = item.id
+    }
+
+    func cancelEdit() {
+        editingPageID = nil
+    }
+
+    /// Applies the crop and the turn chosen in the editor. The original scan is kept.
+    func applyEdit(_ edit: PageEdit, to id: UUID) async {
+        guard let index = pages.firstIndex(where: { $0.id == id }) else { editingPageID = nil; return }
+        let original = pages[index].original
+        let edited: ScannedPage? = await backgroundValue { PageCropper.apply(edit, to: original) }
+        guard let edited, let current = pages.firstIndex(where: { $0.id == id }) else {
+            if edited == nil {
+                banner = .problem(Problem(
+                    title: "The page could not be cropped",
+                    steps: ["The page is kept as it was.", "Try again, or scan the page once more."]
+                ))
+            }
+            editingPageID = nil
+            return
+        }
+        pages[current].set(edit: edit, edited: edited)
+        editingPageID = nil
     }
 
     func saveScan() {
@@ -289,10 +376,14 @@ final class AppState: ObservableObject {
         Task {
             do {
                 let urls: [URL] = try await background {
-                    if format == .pdf {
-                        return [try ScanSaver.savePDF(pages: list, folder: folder, name: name)]
+                    var saved: [URL] = []
+                    if format != .jpg {
+                        saved.append(try ScanSaver.savePDF(pages: list, folder: folder, name: name))
                     }
-                    return try ScanSaver.saveJPEGs(pages: list, folder: folder, name: name)
+                    if format != .pdf {
+                        saved += try ScanSaver.saveJPEGs(pages: list, folder: folder, name: name)
+                    }
+                    return saved
                 }
                 activity = nil
                 pages.removeAll()
@@ -303,13 +394,13 @@ final class AppState: ObservableObject {
                     files: urls
                 )
                 record(
-                    format == .pdf ? .scanPDF : .scanJPG, .complete, title: names,
+                    format.historyKind, .complete, title: names,
                     detail: AppState.scanFacts(list), files: urls.map(\.path)
                 )
                 if openAfterSave, let first = urls.first { NSWorkspace.shared.open(first) }
                 callAttention()
             } catch {
-                fail(error, kind: format == .pdf ? .scanPDF : .scanJPG, title: name)
+                fail(error, kind: format.historyKind, title: name)
             }
         }
     }

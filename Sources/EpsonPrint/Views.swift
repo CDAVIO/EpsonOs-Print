@@ -22,7 +22,10 @@ struct ScanView: View {
 
             Card {
                 OptionRow(symbol: "square.and.arrow.down", label: "Save as") {
-                    ChoiceBar(options: [(.pdf, "PDF"), (.jpg, "JPG")], selection: $state.scanFormat)
+                    ChoiceBar(
+                        options: [(.pdf, "PDF"), (.jpg, "JPG"), (.both, "Both (PDF + JPG)")],
+                        selection: $state.scanFormat
+                    )
                 }
                 OptionRow(symbol: "paintpalette", label: "Color") {
                     ChoiceBar(
@@ -50,6 +53,17 @@ struct ScanView: View {
                         ],
                         selection: $state.scanSize
                     )
+                }
+                OptionRow(symbol: "crop", label: "Crop") {
+                    HStack(spacing: 10) {
+                        ChoiceBar(options: [(true, "Auto"), (false, "Off")], selection: $state.autoCrop)
+                        Text(state.autoCrop
+                             ? "Finds the paper, makes it straight and cuts the empty part"
+                             : "Keeps the whole scanned page")
+                            .font(.system(size: 11))
+                            .foregroundColor(Theme.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
             }
             .disabled(!state.pages.isEmpty)
@@ -85,6 +99,23 @@ struct ScanView: View {
                             Text("Page \(index + 1)")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundColor(Theme.text)
+                                .lineLimit(1)
+                                .fixedSize()
+                            Button {
+                                state.editPage(item)
+                            } label: {
+                                Label(item.isCropped ? "Cropped" : "Crop", systemImage: "crop")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(Theme.text)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 24)
+                                    .background(Capsule().fill(Theme.surfaceStrong))
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Crop, turn or straighten this page")
                             Button {
                                 state.removePage(item)
                             } label: {
@@ -148,7 +179,7 @@ struct ScanView: View {
     }
 
     private var saveLabel: String {
-        let kind = state.scanFormat == .pdf ? "PDF" : "JPG"
+        let kind = state.scanFormat.label
         let count = state.pages.count
         if count == 1 { return "Save \(kind)" }
         return "Save \(kind) (\(count) pages)"

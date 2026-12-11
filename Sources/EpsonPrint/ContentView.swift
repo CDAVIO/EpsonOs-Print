@@ -37,8 +37,12 @@ struct ContentView: View {
             if state.flipPromptVisible {
                 FlipPrompt()
             }
+            if let id = state.editingPageID, let index = state.pages.firstIndex(where: { $0.id == id }) {
+                CropEditor(item: state.pages[index], number: index + 1, base: state.editorPreview)
+                    .id(id)
+            }
         }
-        .frame(minWidth: 860, minHeight: 700)
+        .frame(minWidth: 860, minHeight: 720)
         .background(Theme.background)
         .background(WindowChromeInstaller())
         .ignoresSafeArea()
