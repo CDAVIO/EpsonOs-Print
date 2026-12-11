@@ -1,0 +1,18 @@
+.build/
+build/
+dist/
+*.xcodeproj
+.swiftpm/
+.DS_Store
+# Scans and personal documents must never be committed
+*.pdf
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+/scans/
+selftest*/
+# Images for the README are the only pictures allowed
+!docs/images/*.png
+!docs/images/*.gif
+!docs/images/*.svg

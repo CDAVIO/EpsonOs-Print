@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 300" width="940" height="300" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+  <rect width="940" height="300" rx="24" fill="#f4f4f4"/>
+  <rect x="40" y="60" width="270" height="150" rx="22" fill="#ffffff" stroke="#d9d9d9"/>
+  <text x="175" y="112" text-anchor="middle" font-size="20" font-weight="700" fill="#111111">Your Mac</text>
+  <text x="175" y="142" text-anchor="middle" font-size="15" fill="#555555">EpsonOs Print</text>
+  <text x="175" y="176" text-anchor="middle" font-size="13" fill="#888888">Scan, Copy, Print, History</text>
+
+  <rect x="630" y="60" width="270" height="150" rx="22" fill="#111111"/>
+  <text x="765" y="112" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">Your printer</text>
+  <text x="765" y="142" text-anchor="middle" font-size="15" fill="#cfcfcf">Same Wi-Fi or cable network</text>
+  <text x="765" y="176" text-anchor="middle" font-size="13" fill="#9a9a9a">Scanner glass and print head</text>
+
+  <line x1="322" y1="105" x2="610" y2="105" stroke="#111111" stroke-width="2.5"/>
+  <polygon points="610,98 624,105 610,112" fill="#111111"/>
+  <text x="470" y="94" text-anchor="middle" font-size="13" font-weight="600" fill="#111111">Print: macOS print system</text>
+
+  <line x1="330" y1="165" x2="618" y2="165" stroke="#111111" stroke-width="2.5"/>
+  <polygon points="330,158 316,165 330,172" fill="#111111"/>
+  <text x="470" y="188" text-anchor="middle" font-size="13" font-weight="600" fill="#111111">Scan: Epson network scan or AirScan</text>
+
+  <circle cx="258" cy="252" r="7" fill="#1a9e4d"/>
+  <text x="274" y="257" font-size="14" fill="#333333">Everything stays on your local network. No account. No cloud.</text>
+</svg>
